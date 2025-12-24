@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Траектория артснаряда</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #e0e0e0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px 0;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #ff8a00, #da1b60);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.8;
+            max-width: 800px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+        
+        .content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .graph-container {
+            flex: 1;
+            min-width: 600px;
+            height: 600px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            position: relative;
+        }
+        
+        #trajectory-chart {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .controls {
+            flex: 0 0 350px;
+            background: rgba(20, 30, 40, 0.7);
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .control-group {
+            margin-bottom: 25px;
+        }
+        
+        .control-group h3 {
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            color: #4fc3f7;
+            border-bottom: 1px solid rgba(79, 195, 247, 0.3);
+            padding-bottom: 5px;
+        }
+        
+        .param-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .param-label {
+            font-weight: 500;
+            width: 60%;
+        }
+        
+        .param-value {
+            font-weight: 600;
+            color: #ff8a00;
+            width: 20%;
+            text-align: right;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            background: rgba(100, 100, 100, 0.3);
+            border-radius: 4px;
+            outline: none;
+            margin-top: 5px;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ff8a00;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(255, 138, 0, 0.7);
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 25px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        #calculate-btn {
+            background: linear-gradient(90deg, #ff8a00, #ff5252);
+            color: white;
+        }
+        
+        #reset-btn {
+            background: rgba(100, 100, 100, 0.3);
+            color: #e0e0e0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        #calculate-btn:hover {
+            background: linear-gradient(90deg, #ff9a00, #ff6262);
+        }
+        
+        #reset-btn:hover {
+            background: rgba(120, 120, 120, 0.4);
+        }
+        
+        .info-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .info-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+        
+        .info-value {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #4fc3f7;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            margin-right: 10px;
+            border-radius: 2px;
+        }
+        
+        .trajectory-color {
+            background: #ff8a00;
+        }
+        
+        .ground-color {
+            background: #4caf50;
+        }
+        
+        @media (max-width: 1100px) {
+            .content {
+                flex-direction: column;
+            }
+            
+            .graph-container {
+                min-width: 100%;
+                height: 500px;
+            }
+            
+            .controls {
+                width: 100%;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .graph-container {
+                height: 400px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>3D Визуализация траектории артснаряда</h1>
+            <p class="subtitle">Используйте ползунки для изменения параметров выстрела и нажмите "Рассчитать траекторию" для визуализации полета снаряда с учетом сопротивления воздуха.</p>
+        </header>
+        
+        <div class="content">
+            <div class="graph-container">
+                <div id="trajectory-chart"></div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color trajectory-color"></div>
+                        <span>Траектория снаряда</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color ground-color"></div>
+                        <span>Поверхность земли</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <div class="control-group">
+                    <h3>Параметры выстрела</h3>
+                    
+                    <div class="param-row">
+                        <div class="param-label">Начальная скорость (м/с)</div>
+                        <div class="param-value" id="velocity-value">100</div>
+                    </div>
+                    <input type="range" id="velocity" min="10" max="300" value="100" step="1">
+                    
+                    <div class="param-row">
+                        <div class="param-label">Угол выстрела (градусы)</div>
+                        <div class="param-value" id="angle-value">45</div>
+                    </div>
+                    <input type="range" id="angle" min="1" max="89" value="45" step="1">
+                    
+                    <div class="param-row">
+                        <div class="param-label">Масса снаряда (кг)</div>
+                        <div class="param-value" id="mass-value">10</div>
+                    </div>
+                    <input type="range" id="mass" min="1" max="100" value="10" step="0.5">
+                    
+                    <div class="param-row">
+                        <div class="param-label">Коэффициент сопротивления</div>
+                        <div class="param-value" id="drag-value">0.1</div>
+                    </div>
+                    <input type="range" id="drag" min="0" max="0.5" value="0.1" step="0.01">
+                </div>
+                
+                <div class="control-group">
+                    <h3>Параметры окружающей среды</h3>
+                    
+                    <div class="param-row">
+                        <div class="param-label">Гравитация (м/с²)</div>
+                        <div class="param-value" id="gravity-value">9.81</div>
+                    </div>
+                    <input type="range" id="gravity" min="1" max="20" value="9.81" step="0.1">
+
+                    <div class="param-row">
+                        <div class="param-label">Направление выстрела (азимут, градусы)</div>
+                        <div class="param-value" id="azimuth-value">0</div>
+                    </div>
+                    <input type="range" id="azimuth" min="0" max="360" value="0" step="1">
+
+                    <div class="param-row">
+                        <div class="param-label">Начальная высота (м)</div>
+                        <div class="param-value" id="height-value">0</div>
+                    </div>
+                    <input type="range" id="height" min="0" max="100" value="0" step="1">
+                    
+                    <div class="param-row">
+                        <div class="param-label">Ветер (м/с)</div>
+                        <div class="param-value" id="wind-value">0</div>
+                    </div>
+                    <input type="range" id="wind" min="-20" max="20" value="0" step="0.5">
+                </div>
+                
+                <div class="buttons">
+                    <button id="calculate-btn">Рассчитать траекторию</button>
+                    <button id="reset-btn">Сбросить параметры</button>
+                </div>
+                <div class="azimuth-buttons" style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button id="azimuth-0" style="flex: 1; padding: 8px;">Север (0°)</button>
+                    <button id="azimuth-90" style="flex: 1; padding: 8px;">Восток (90°)</button>
+                    <button id="azimuth-180" style="flex: 1; padding: 8px;">Юг (180°)</button>
+                    <button id="azimuth-270" style="flex: 1; padding: 8px;">Запад (270°)</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="info-panel">
+            <div class="info-item">
+                <div class="info-label">Дальность полета</div>
+                <div class="info-value" id="range-value">0 м</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Максимальная высота</div>
+                <div class="info-value" id="max-height-value">0 м</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Время полета</div>
+                <div class="info-value" id="flight-time-value">0 с</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Скорость при падении</div>
+                <div class="info-value" id="impact-velocity-value">0 м/с</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация сцены Three.js
+        let scene, camera, renderer, controls;
+        let trajectoryLine, ground;
+        let isAnimating = false;
+        let animationFrameId;
+        
+        // Параметры траектории по умолчанию
+        let params = {
+            velocity: 100,     // м/с
+            angle: 45,         // градусы (угол возвышения)
+            azimuth: 0,        // градусы (азимутальный угол)
+            mass: 10,          // кг
+            drag: 0.1,         // коэффициент сопротивления
+            gravity: 9.81,     // м/с²
+            height: 0,         // м
+            wind: 0            // м/с
+        };
+        
+        // Результаты расчета
+        let results = {
+            range: 0,
+            maxHeight: 0,
+            flightTime: 0,
+            impactVelocity: 0
+        };
+        
+        // Инициализация Three.js сцены
+        function initThreeJS() {
+            // Создаем сцену
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a1a);
+            
+            // Создаем камеру
+            camera = new THREE.PerspectiveCamera(75, 1, 0.1, 10000);
+            camera.position.set(500, 300, 500);
+            camera.lookAt(0, 0, 0);
+            
+            // Создаем рендерер
+            const container = document.getElementById('trajectory-chart');
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+            
+            // Добавляем OrbitControls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // Добавляем освещение
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.7);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(100, 300, 200);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+            
+            // Создаем землю
+            createGround();
+            
+            // Создаем оси координат
+            createAxes();
+            
+            // Обработка изменения размера окна
+            window.addEventListener('resize', onWindowResize);
+        }
+        
+        // Создание земли
+        function createGround() {
+            const groundGeometry = new THREE.PlaneGeometry(2000, 2000);
+            const groundMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x4caf50,
+                side: THREE.DoubleSide
+            });
+            ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Сетка на земле
+            const gridHelper = new THREE.GridHelper(2000, 50, 0x000000, 0x000000);
+            gridHelper.material.opacity = 0.1;
+            gridHelper.material.transparent = true;
+            scene.add(gridHelper);
+        }
+        
+        // Создание осей координат
+        function createAxes() {
+            const axesHelper = new THREE.AxesHelper(500);
+            scene.add(axesHelper);
+        }
+        
+        // Расчет траектории с учетом сопротивления воздуха
+        // Заменяем функцию calculateTrajectory на исправленную версию:
+
+        function calculateTrajectory() {
+            // Конвертируем углы в радианы
+            const elevationRad = params.angle * Math.PI / 180;    // Угол возвышения
+            const azimuthRad = params.azimuth * Math.PI / 180;    // Азимутальный угол
+            
+            // Начальные условия
+            const v0 = params.velocity;
+            const g = params.gravity;
+            const m = params.mass;
+            const k = params.drag;
+            const h0 = params.height;
+            const wind = params.wind;
+            
+            // Ветер можно разложить на компоненты по азимуту
+            const windAzimuth = 0; // Направление ветра (можно сделать отдельным параметром)
+            const windX = wind * Math.cos(windAzimuth);
+            const windZ = wind * Math.sin(windAzimuth);
+            
+            // Разделяем начальную скорость на компоненты с учетом азимута
+            const horizontalSpeed = v0 * Math.cos(elevationRad);
+            let vx = horizontalSpeed * Math.cos(azimuthRad) + windX;  // X-компонента
+            let vz = horizontalSpeed * Math.sin(azimuthRad) + windZ;  // Z-компонента
+            let vy = v0 * Math.sin(elevationRad);                     // Y-компонента (вертикальная)
+            
+            // Начальные координаты
+            let x = 0;
+            let y = h0;
+            let z = 0;
+            
+            // Временной шаг
+            const dt = 0.05;
+            let t = 0;
+            
+            // Массив точек траектории
+            const points = [];
+            points.push(new THREE.Vector3(x, y, z));
+            
+            // Переменные для расчета результатов
+            let maxHeight = h0;
+            let lastY = h0;
+            
+            // Численное интегрирование
+            while (y >= 0 && t < 60) {
+                t += dt;
+                
+                // Полная скорость
+                const speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
+                
+                if (speed > 0) {
+                    // Сила сопротивления
+                    const dragForce = k * speed * speed / m;
+                    
+                    // Направляющие косинусы
+                    const dirX = vx / speed;
+                    const dirY = vy / speed;
+                    const dirZ = vz / speed;
+                    
+                    // Ускорения
+                    const ax = -dragForce * dirX;
+                    const ay = -dragForce * dirY - g;
+                    const az = -dragForce * dirZ;
+                    
+                    // Обновление скоростей
+                    vx += ax * dt;
+                    vy += ay * dt;
+                    vz += az * dt;
+                } else {
+                    vy -= g * dt;
+                }
+                
+                // Обновление позиций
+                x += vx * dt;
+                y += vy * dt;
+                z += vz * dt;
+                
+                // Сохраняем точку
+                points.push(new THREE.Vector3(x, y, z));
+                
+                // Обновляем максимальную высоту
+                if (y > maxHeight) {
+                    maxHeight = y;
+                }
+                
+                // Проверяем достижение земли
+                if (y <= 0 && lastY > 0) {
+                    const tImpact = t - dt + dt * (lastY / (lastY - y));
+                    results.flightTime = tImpact;
+                    
+                    // Горизонтальная дальность
+                    const horizontalDistance = Math.sqrt(x*x + z*z);
+                    const horizontalSpeedAtImpact = Math.sqrt(vx*vx + vz*vz);
+                    results.range = horizontalDistance - horizontalSpeedAtImpact * dt * (lastY / (lastY - y));
+                    results.impactVelocity = Math.sqrt(vx*vx + vy*vy + vz*vz);
+                    break;
+                }
+                
+                lastY = y;
+            }
+            
+            if (t >= 60) {
+                results.flightTime = t;
+                results.range = Math.sqrt(x*x + z*z);
+                results.impactVelocity = Math.sqrt(vx*vx + vy*vy + vz*vz);
+            }
+            
+            results.maxHeight = maxHeight;
+            
+            // Создаем или обновляем линию траектории
+            createTrajectoryLine(points);
+            
+            // Также добавляем стрелку направления выстрела
+            createDirectionArrow(azimuthRad);
+            
+            updateInfoPanel();
+            animateProjectile(points);
+        }
+        
+        // Функция для создания стрелки направления выстрела
+        function createDirectionArrow(azimuth) {
+            // Удаляем старую стрелку, если есть
+            const oldArrow = scene.getObjectByName('directionArrow');
+            if (oldArrow) {
+                scene.remove(oldArrow);
+            }
+            
+            // Длина стрелки
+            const arrowLength = 100;
+            
+            // Создаем стрелку
+            const arrowHelper = new THREE.ArrowHelper(
+                new THREE.Vector3(Math.cos(azimuth), 0, Math.sin(azimuth)), // Направление
+                new THREE.Vector3(0, 0, 0), // Начальная точка
+                arrowLength, // Длина
+                0x00ff00, // Цвет (зеленый)
+                10, // Длина наконечника
+                5  // Ширина наконечника
+            );
+            arrowHelper.name = 'directionArrow';
+            scene.add(arrowHelper);
+        }
+        
+        // Создание линии траектории
+        function createTrajectoryLine(points) {
+            // Удаляем старую линию, если существует
+            if (trajectoryLine) {
+                scene.remove(trajectoryLine);
+                trajectoryLine.geometry.dispose();
+                trajectoryLine.material.dispose();
+            }
+            
+            // Создаем геометрию линии
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            
+            // Создаем материал для линии
+            const material = new THREE.LineBasicMaterial({
+                color: 0xff8a00,
+                linewidth: 3
+            });
+            
+            // Создаем линию
+            trajectoryLine = new THREE.Line(geometry, material);
+            scene.add(trajectoryLine);
+        }
+        
+        // Анимация полета снаряда
+        function animateProjectile(points) {
+            if (isAnimating) {
+                cancelAnimationFrame(animationFrameId);
+                // Удаляем старый снаряд, если существует
+                const oldProjectile = scene.getObjectByName('projectile');
+                if (oldProjectile) {
+                    scene.remove(oldProjectile);
+                }
+            }
+            
+            isAnimating = true;
+            
+            // Создаем геометрию снаряда
+            const projectileGeometry = new THREE.SphereGeometry(5, 16, 16);
+            const projectileMaterial = new THREE.MeshPhongMaterial({
+                color: 0xff5252,
+                shininess: 100
+            });
+            const projectile = new THREE.Mesh(projectileGeometry, projectileMaterial);
+            projectile.name = 'projectile';
+            projectile.castShadow = true;
+            scene.add(projectile);
+            
+            let pointIndex = 0;
+            
+            function animate() {
+                if (pointIndex < points.length) {
+                    const point = points[pointIndex];
+                    projectile.position.copy(point);
+                    pointIndex += 2; // Пропускаем точки для более быстрой анимации
+                    animationFrameId = requestAnimationFrame(animate);
+                } else {
+                    isAnimating = false;
+                }
+                
+                controls.update();
+                renderer.render(scene, camera);
+            }
+            
+            animate();
+        }
+        
+        // Обновление информационной панели
+        function updateInfoPanel() {
+            document.getElementById('range-value').textContent = results.range.toFixed(1) + ' м';
+            document.getElementById('max-height-value').textContent = results.maxHeight.toFixed(1) + ' м';
+            document.getElementById('flight-time-value').textContent = results.flightTime.toFixed(1) + ' с';
+            document.getElementById('impact-velocity-value').textContent = results.impactVelocity.toFixed(1) + ' м/с';
+        }
+        
+        // Обработка изменения размера окна
+        function onWindowResize() {
+            const container = document.getElementById('trajectory-chart');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+        
+        // Анимация рендерера
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        // Инициализация ползунков параметров
+        function initSliders() {
+            // Начальная скорость
+            const velocitySlider = document.getElementById('velocity');
+            const velocityValue = document.getElementById('velocity-value');
+            velocitySlider.addEventListener('input', function() {
+                params.velocity = parseFloat(this.value);
+                velocityValue.textContent = this.value;
+            });
+            
+            // Угол выстрела
+            const angleSlider = document.getElementById('angle');
+            const angleValue = document.getElementById('angle-value');
+            angleSlider.addEventListener('input', function() {
+                params.angle = parseFloat(this.value);
+                angleValue.textContent = this.value;
+            });
+            
+            // Азимутальный угол
+            const azimuthSlider = document.getElementById('azimuth');
+            const azimuthValue = document.getElementById('azimuth-value');
+            azimuthSlider.addEventListener('input', function() {
+                params.azimuth = parseFloat(this.value);
+                azimuthValue.textContent = this.value;
+            });
+            
+            // Масса снаряда
+            const massSlider = document.getElementById('mass');
+            const massValue = document.getElementById('mass-value');
+            massSlider.addEventListener('input', function() {
+                params.mass = parseFloat(this.value);
+                massValue.textContent = this.value;
+            });
+            
+            // Коэффициент сопротивления
+            const dragSlider = document.getElementById('drag');
+            const dragValue = document.getElementById('drag-value');
+            dragSlider.addEventListener('input', function() {
+                params.drag = parseFloat(this.value);
+                dragValue.textContent = this.value;
+            });
+            
+            // Гравитация
+            const gravitySlider = document.getElementById('gravity');
+            const gravityValue = document.getElementById('gravity-value');
+            gravitySlider.addEventListener('input', function() {
+                params.gravity = parseFloat(this.value);
+                gravityValue.textContent = this.value;
+            });
+            
+            // Начальная высота
+            const heightSlider = document.getElementById('height');
+            const heightValue = document.getElementById('height-value');
+            heightSlider.addEventListener('input', function() {
+                params.height = parseFloat(this.value);
+                heightValue.textContent = this.value;
+            });
+            
+            // Ветер
+            const windSlider = document.getElementById('wind');
+            const windValue = document.getElementById('wind-value');
+            windSlider.addEventListener('input', function() {
+                params.wind = parseFloat(this.value);
+                windValue.textContent = this.value;
+            });
+            
+            // Кнопка расчета
+            const calculateBtn = document.getElementById('calculate-btn');
+            calculateBtn.addEventListener('click', function() {
+                calculateTrajectory();
+            });
+            
+            // Кнопка сброса
+            const resetBtn = document.getElementById('reset-btn');
+            resetBtn.addEventListener('click', function() {
+                resetParameters();
+            });
+        }
+
+        // Кнопки быстрого выбора азимута
+        document.getElementById('azimuth-0').addEventListener('click', function() {
+            params.azimuth = 0;
+            document.getElementById('azimuth').value = 0;
+            document.getElementById('azimuth-value').textContent = '0';
+            calculateTrajectory();
+        });
+
+        document.getElementById('azimuth-90').addEventListener('click', function() {
+            params.azimuth = 90;
+            document.getElementById('azimuth').value = 90;
+            document.getElementById('azimuth-value').textContent = '90';
+            calculateTrajectory();
+        });
+
+        document.getElementById('azimuth-180').addEventListener('click', function() {
+            params.azimuth = 180;
+            document.getElementById('azimuth').value = 180;
+            document.getElementById('azimuth-value').textContent = '180';
+            calculateTrajectory();
+        });
+
+        document.getElementById('azimuth-270').addEventListener('click', function() {
+            params.azimuth = 270;
+            document.getElementById('azimuth').value = 270;
+            document.getElementById('azimuth-value').textContent = '270';
+            calculateTrajectory();
+        });
+
+        // Сброс параметров к значениям по умолчанию
+        function resetParameters() {
+            params = {
+                velocity: 100,
+                angle: 45,
+                azimuth: 0,
+                mass: 10,
+                drag: 0.1,
+                gravity: 9.81,
+                height: 0,
+                wind: 0
+            };
+            
+            // Обновляем слайдеры
+            document.getElementById('velocity').value = params.velocity;
+            document.getElementById('velocity-value').textContent = params.velocity;
+            
+            document.getElementById('angle').value = params.angle;
+            document.getElementById('angle-value').textContent = params.angle;
+            
+            document.getElementById('azimuth').value = params.azimuth;
+            document.getElementById('azimuth-value').textContent = params.azimuth;
+            
+            document.getElementById('mass').value = params.mass;
+            document.getElementById('mass-value').textContent = params.mass;
+            
+            document.getElementById('drag').value = params.drag;
+            document.getElementById('drag-value').textContent = params.drag;
+            
+            document.getElementById('gravity').value = params.gravity;
+            document.getElementById('gravity-value').textContent = params.gravity;
+            
+            document.getElementById('height').value = params.height;
+            document.getElementById('height-value').textContent = params.height;
+            
+            document.getElementById('wind').value = params.wind;
+            document.getElementById('wind-value').textContent = params.wind;
+            
+            // Пересчитываем траекторию
+            calculateTrajectory();
+        }
+        
+        // Инициализация при загрузке страницы
+        window.onload = function() {
+            initThreeJS();
+            initSliders();
+            animate();
+            
+            // Рассчитываем начальную траекторию
+            setTimeout(() => {
+                calculateTrajectory();
+            }, 500);
+        };
+    </script>
+</body>
+</html>
